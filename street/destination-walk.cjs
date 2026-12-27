@@ -16,6 +16,7 @@ async function check(browser, phone) {
     if (res.status() >= 400) errors.push(res.status() + " " + res.url());
   });
   await page.goto(site + "/?season=summer", { waitUntil: "domcontentloaded" });
+  assert.equal(await page.getByRole("button", { name: /Lieu précédent|Lieu suivant/ }).count(), 0);
   const picker = page.getByRole("button", { name: /Point de départ/ });
   await picker.waitFor({ timeout: 7000 });
   assert.match(await picker.innerText(), /Saint-Denis/);

@@ -11,7 +11,6 @@ const paths = {
   drive: "M4 17v3m16-3v3M2 17h20v-4l-2-3-2-5H6l-2 5-2 3zM4 10h16M5 14h2m10 0h2",
   walk: "M15 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M6 13l1-4 5-2 3 5 4 1M12 8l-2 6 5 3 1 5M10 14l-2 5-4 2",
   fly: "m2 10 20-8-8 20-3-9-9-3ZM11 13 22 2",
-  arrow: "M4 12h16m-7-7 7 7-7 7",
   pause: "M9 6v12m6-12v12",
   play: "M7 5v14l11-7Z",
 };
@@ -69,11 +68,10 @@ export default function StartScreen({ destination, choose, step, failed, enter }
   }, []);
   useEffect(() => {
     if (!rotating || view !== seen) return;
-    const timer = setTimeout(() => {
+    const timer = setInterval(() => {
       if (!document.hidden) select((view + 1) % landmarks.length);
-      else rotate(false);
-    }, 8000);
-    return () => clearTimeout(timer);
+    }, 4000);
+    return () => clearInterval(timer);
   }, [rotating, view, seen]);
   useEffect(() => {
     if (!enter) return;
@@ -84,19 +82,8 @@ export default function StartScreen({ destination, choose, step, failed, enter }
     return () => window.removeEventListener("keydown", drive);
   }, [enter]);
 
-  function change(by: number) {
-    rotate(false);
-    const next = (view + by + landmarks.length) % landmarks.length;
-    if (next === previous) {
-      hold(seen);
-      show(next);
-    }
-    select(next);
-  }
-
   useEffect(() => {
     if (destination?.image) {
-      rotate(false);
       select(landmarks.findIndex((item) => item === destination));
     }
   }, [destination]);
@@ -120,10 +107,7 @@ export default function StartScreen({ destination, choose, step, failed, enter }
       <div className={s.tools}><Credits /><LanguageSwitch /></div>
       <div className={s.intro}>
         <h1 id="game-title">Montréal <i>3D</i></h1>
-        {destination && <Destinations current={destination} choose={(point) => {
-          if (point === destination && point.image) change(landmarks.findIndex((item) => item === point) - view);
-          choose(point);
-        }} />}
+        {destination && <Destinations current={destination} choose={choose} />}
         <div className={s.action}>
           {failed ? (
             <div role="alert">{t("Impossible de charger la rue.", "The street couldn’t load.")}<button onClick={() => location.reload()}>{t("Réessayer", "Retry")}</button></div>
@@ -153,9 +137,7 @@ export default function StartScreen({ destination, choose, step, failed, enter }
           {landmarks[seen].name}
         </div>
         <div className={s.controls}>
-          <button aria-label={t("Lieu précédent", "Previous landmark")} onClick={() => change(-1)}><Icon name="arrow" /></button>
           <button aria-label={rotating ? t("Suspendre le diaporama", "Pause slideshow") : t("Lancer le diaporama", "Play slideshow")} onClick={() => rotate(!rotating)}><Icon name={rotating ? "pause" : "play"} /></button>
-          <button aria-label={t("Lieu suivant", "Next landmark")} onClick={() => change(1)}><Icon name="arrow" /></button>
         </div>
       </div>
     </div>

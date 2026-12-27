@@ -85,13 +85,18 @@ async function choose(browser, mode) {
   const requests = [];
   page.on("request", (req) => requests.push(new URL(req.url()).pathname));
   const fly = mode === "Fly over";
-  await page.goto(site + (fly ? "/?lang=en" : "/?area=petite-patrie&lang=en"));
+  const began = Date.now();
+  await page.goto(site + (fly ? "/?lang=en" : "/?area=petite-patrie&lang=en"), { waitUntil: "domcontentloaded" });
   const menu = page.getByRole("dialog", { name: "Montréal 3D" });
   const choice = menu.getByRole("button", { name: mode, exact: true });
   if (fly) {
-    await menu.getByRole("button", { name: "Next landmark" }).click();
-    await menu.getByText("Stade IGA").waitFor();
+    assert.equal(await menu.getByRole("button", { name: /Next landmark|Previous landmark/ }).count(), 0);
+    await menu.getByRole("button", { name: "Pause slideshow" }).waitFor();
+    await menu.getByText("Stade IGA").waitFor({ timeout: 7000 });
+    assert.ok(Date.now() - began >= 3850);
+    assert.match(await menu.getByRole("button", { name: /Starting point/ }).innerText(), /Saint-Denis/);
     assert.equal(await menu.locator("picture").count(), 2, "the previous picture stays behind the incoming view");
+    await menu.getByRole("button", { name: "Pause slideshow" }).click();
   }
   await choice.waitFor({ timeout: 120000 });
   assert.ok(requests.includes("/people/moves.bin"));
