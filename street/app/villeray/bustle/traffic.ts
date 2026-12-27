@@ -51,6 +51,8 @@ export type Mover = {
   next?: Turning;
   /** Whether it goes across the next crossing now. */
   committed: boolean;
+  /** A long vehicle can take the next crossing while its tail still occupies the last one. */
+  held: Set<Turning>;
   /** Seconds since it stopped at the line, and seconds without getting on. */
   halted: number;
   stuck: number;
@@ -130,9 +132,17 @@ export function traffic(
   const hold = (t: Turning, m: Mover) => {
     if (!holders.has(t)) holders.set(t, new Set());
     holders.get(t)!.add(m);
+    m.held.add(t);
   };
-  const letGo = (t: Turning | undefined, m: Mover) =>
-    t && holders.get(t)?.delete(m);
+  function letGo(m: Mover, keep?: Turning) {
+    for (const t of m.held) {
+      if (t === keep) continue;
+      const here = holders.get(t)!;
+      here.delete(m);
+      if (!here.size) holders.delete(t);
+      m.held.delete(t);
+    }
+  }
   const choose = (lane: Lane, m: Mover): Turning | undefined => {
     if (m.line && lines) {
       const on = nextOnLine(lines, lane, m.line);
@@ -284,9 +294,7 @@ export function traffic(
   }
   function leave(m: Mover) {
     movers.delete(m);
-    letGo(m.next, m);
-    letGo(m.leg.turning, m);
-    for (const set of holders.values()) set.delete(m);
+    letGo(m);
     for (const set of waiting.values()) set.delete(m);
   }
 
@@ -520,9 +528,7 @@ export function traffic(
     m.s += m.pace * dt * Math.cos(m.rider?.yaw ?? 0);
     m.rolled += m.pace * dt;
     // Clear of the crossing once its tail is.
-    if (m.leg.lane && m.s > m.long + 0.5)
-      for (const [t, set] of holders)
-        if (set.has(m) && t !== m.next) set.delete(m);
+    if (m.held.size && m.leg.lane && m.s > m.long + 0.5) letGo(m, m.next);
     while (m.s > m.leg.path.long) {
       const over = m.s - m.leg.path.long;
       const { turning, back } = m.leg;
@@ -561,6 +567,7 @@ export function traffic(
         s,
         pace: 0,
         committed: false,
+        held: new Set(),
         halted: 0,
         stuck: 0,
         rolled: luck() * 10,
@@ -645,6 +652,7 @@ export function traffic(
       };
       const lost: Mover[] = [];
       for (const m of movers) {
+        m.held.clear();
         const { lane, turning, back } = m.leg;
         const here = lane && old.get(lane),
           across = turned(turning),

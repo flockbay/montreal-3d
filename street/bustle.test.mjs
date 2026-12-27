@@ -73,6 +73,36 @@ test("lanes hang together and follow the one-way streets", () => {
   assert.ok(dead.length < 45, `${dead.length} lanes end`);
 });
 
+test("a vehicle holds only the crossings its tail has not yet cleared", () => {
+  const plan = () => streets({
+    axes: [[[[0, 0], [100, 0]], 6, 6, undefined, undefined, 0, 0]],
+    signals: [],
+    stops: [],
+  });
+  const first = plan();
+  for (const [kind, size] of [["car", car], ["bicycle", bicycle]]) {
+    const all = traffic(first, dice(1));
+    const m = all.add(kind, 0, size, first.lanes[0], 92);
+    const until = (reached) => {
+      for (let i = 0; i < 1800 && !reached(); i++) all.advance(1 / 30, []);
+      assert.ok(reached());
+    };
+    until(() => m.leg.turning);
+    const turn = m.leg.turning;
+    assert.deepEqual([...m.held], [turn]);
+    assert.deepEqual(all.relay(plan()), []);
+    assert.notEqual(m.leg.turning, turn);
+    assert.deepEqual([...m.held], [m.leg.turning]);
+    until(() => m.leg.lane);
+    assert.equal(m.held.size, 1, "the rear is still in the crossing");
+    until(() => m.s > m.long + 0.5);
+    assert.equal(m.held.size, 0);
+    until(() => m.leg.turning);
+    all.leave(m);
+    assert.equal(m.held.size, 0);
+  }
+});
+
 test("cars and bicycles keep moving and never touch", () => {
   let touched = new Map(),
     moving = 0,
