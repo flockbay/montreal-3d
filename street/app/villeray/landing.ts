@@ -10,7 +10,7 @@ export const frontDoor = ({ search, hash }: Pick<Location, "search" | "hash">) =
 /** The address of the present view in another area. What a link asked to see stays behind. */
 export function linkTo(area: Pick<Area, "slug">, href: string) {
   const url = new URL(href);
-  for (const name of [...sights, "view", "look"]) url.searchParams.delete(name);
+  for (const name of [...sights, "view", "look", "start"]) url.searchParams.delete(name);
   url.hash = "";
   if (area.slug === areas[0].slug) url.searchParams.delete("area");
   else url.searchParams.set("area", area.slug);

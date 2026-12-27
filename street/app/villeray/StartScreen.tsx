@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
 import type { Scene } from "./scene";
+import Destinations from "./Destinations";
+import { landmarks, type StartingPoint } from "./startingPoints";
 import Credits, { Contribute, Project } from "./Credits";
 import LanguageSwitch from "./LanguageSwitch";
 import { useText } from "./language";
 import s from "./start.module.css";
-
-const views = [
-  ["cecile", "Église Sainte-Cécile", "Villeray"],
-  ["stadium", "Stade IGA", "Parc Jarry"],
-  ["market", "Marché Jean-Talon", "La Petite-Patrie"],
-  ["pond", "Étang du parc Jarry", "Villeray"],
-];
 
 const paths = {
   drive: "M4 17v3m16-3v3M2 17h20v-4l-2-3-2-5H6l-2 5-2 3zM4 10h16M5 14h2m10 0h2",
@@ -29,8 +24,9 @@ function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 type Mode = Parameters<Scene["depart"]>[0];
-export default function StartScreen({ area, step, failed, enter }: {
-  area: string;
+export default function StartScreen({ destination, choose, step, failed, enter }: {
+  destination?: StartingPoint;
+  choose: (point: StartingPoint) => void;
   step: number;
   failed: boolean;
   enter?: (mode: Mode) => void;
@@ -74,23 +70,23 @@ export default function StartScreen({ area, step, failed, enter }: {
   useEffect(() => {
     if (!rotating || view !== seen) return;
     const timer = setTimeout(() => {
-      if (!document.hidden) select((view + 1) % views.length);
+      if (!document.hidden) select((view + 1) % landmarks.length);
       else rotate(false);
     }, 8000);
     return () => clearTimeout(timer);
   }, [rotating, view, seen]);
   useEffect(() => {
     if (!enter) return;
-    const choose = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && !e.repeat && e.target === document.body) enter("drive");
+    const drive = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && !e.repeat && e.target === document.body && !document.querySelector("dialog[open]")) enter("drive");
     };
-    window.addEventListener("keydown", choose);
-    return () => window.removeEventListener("keydown", choose);
+    window.addEventListener("keydown", drive);
+    return () => window.removeEventListener("keydown", drive);
   }, [enter]);
 
   function change(by: number) {
     rotate(false);
-    const next = (view + by + views.length) % views.length;
+    const next = (view + by + landmarks.length) % landmarks.length;
     if (next === previous) {
       hold(seen);
       show(next);
@@ -98,12 +94,19 @@ export default function StartScreen({ area, step, failed, enter }: {
     select(next);
   }
 
+  useEffect(() => {
+    if (destination?.image) {
+      rotate(false);
+      select(landmarks.findIndex((item) => item === destination));
+    }
+  }, [destination]);
+
   return (
     <div className={s.menu} role="dialog" aria-modal="true" aria-labelledby="game-title">
-      {views.map(([image], i) => (i === view || i === seen || i === previous) && (
+      {landmarks.map(({ image }, i) => (i === view || i === seen || i === previous) && (
         <picture key={image} data-shown={i === seen} data-previous={i === previous && i !== seen}>
-          <source media="(max-aspect-ratio: 4/5)" srcSet={`/opening/${image}-phone.webp`} />
-          <img src={`/opening/${image}.webp`} alt="" fetchPriority={i ? "low" : "high"}
+          <source media="(max-aspect-ratio: 4/5)" srcSet={`/opening/${image}-phone.webp 1x, /opening/${image}-phone@2x.webp 2x`} />
+          <img src={`/opening/${image}.webp`} srcSet={`/opening/${image}.webp 1x, /opening/${image}@2x.webp 2x`} alt="" fetchPriority={i ? "low" : "high"}
             onLoad={() => {
               if (view === i && i !== seen) {
                 hold(seen);
@@ -116,13 +119,11 @@ export default function StartScreen({ area, step, failed, enter }: {
       <div className={s.shade} />
       <div className={s.tools}><Credits /><LanguageSwitch /></div>
       <div className={s.intro}>
-        <div className={s.place}>
-          <svg width="34" height="32" viewBox="0 0 39 36" fill="currentColor" aria-hidden>
-            <path d="M1 15 17 5v8L1 23zm20-5 10-6 7 4-17 11zM1 26l16-10v9L1 35zm20-4 17-11v9L21 31z" />
-          </svg>
-          {enter ? t(`Départ · ${area}`, `Start in ${area}`) : area}
-        </div>
         <h1 id="game-title">Montréal <i>3D</i></h1>
+        {destination && <Destinations current={destination} choose={(point) => {
+          if (point === destination && point.image) change(landmarks.findIndex((item) => item === point) - view);
+          choose(point);
+        }} />}
         <div className={s.action}>
           {failed ? (
             <div role="alert">{t("Impossible de charger la rue.", "The street couldn’t load.")}<button onClick={() => location.reload()}>{t("Réessayer", "Retry")}</button></div>
@@ -148,8 +149,8 @@ export default function StartScreen({ area, step, failed, enter }: {
       </div>
       <div className={s.slide}>
         <div className={s.caption} lang="fr">
-          <small>{views[seen][2]}</small>
-          {views[seen][1]}
+          <small>{landmarks[seen].area.name}</small>
+          {landmarks[seen].name}
         </div>
         <div className={s.controls}>
           <button aria-label={t("Lieu précédent", "Previous landmark")} onClick={() => change(-1)}><Icon name="arrow" /></button>

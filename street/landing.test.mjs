@@ -36,3 +36,34 @@ test("who drove away does not come back to an older view", () => {
   forget(shelf);
   assert.equal(recall(shelf), undefined);
 });
+
+test("a starting point keeps its neighbourhood and disappears on travel", async () => {
+  const { startingPoints, startLink, startingAt } = await import("./app/villeray/startingPoints.ts");
+  assert.equal(startingPoints.length, 7);
+  for (const point of startingPoints) {
+    const link = new URL(startLink(point, "https://a.ca/?season=winter&lang=en&at=1,2,3#overview"));
+    assert.equal(link.searchParams.get("season"), "winter");
+    assert.equal(link.searchParams.get("lang"), "en");
+    assert.ok(door(link.search, link.hash));
+    assert.equal(startingAt(point.area, link.search), point);
+    assert.ok(!new URL(linkTo(areas[0], link.href)).searchParams.has("start"));
+  }
+  assert.equal(startingAt(areas[0], "?start=market").name, "Rue Saint-Denis");
+  assert.equal(startingAt(areas[1], "?start=unknown").name, "Rue Beaubien Est");
+});
+
+test("every landmark has a wide view, a portrait view and a small preview for the picker", async () => {
+  const { landmarks } = await import("./app/villeray/startingPoints.ts");
+  const { default: sharp } = await import("sharp");
+  for (const { image } of landmarks) {
+    for (const [suffix, width, height] of [
+      ["", 1680, 1050], ["@2x", 3360, 2100],
+      ["-phone", 720, 1215], ["-phone@2x", 1440, 2430],
+      ["-thumb", 200, 125],
+    ]) {
+      const file = `public/opening/${image}${suffix}.webp`;
+      const data = await sharp(file).metadata();
+      assert.deepEqual([data.width, data.height], [width, height], file);
+    }
+  }
+});

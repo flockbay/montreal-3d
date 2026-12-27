@@ -3,10 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setLanguage } from "./app/villeray/locale.ts";
 import { trialLink, trialIndex, trialStops } from "./app/villeray/trial.ts";
-const targets = JSON.parse(
-  readFileSync(new URL("../runs/blocks/targets.json", import.meta.url)),
-);
-const examples = targets.filter((_, i) => i % 25 === 0).map((t) => t.address);
+const targets = JSON.parse(readFileSync(new URL("fixtures/fronts.json", import.meta.url)))
+  .map(({ name, roof }) => ({ address: name, roof }));
+const examples = targets.filter((_, i) => i % 10 === 0).map((t) => t.address);
 test("route follows curated stops and skips missing walls and businesses", () => {
   const rows = targets.map((t) => ({
     name: t.address,

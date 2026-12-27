@@ -11,8 +11,8 @@
   background: #193e36 var(--kept, none) center / cover;
   overflow: hidden;
 }
-.menu picture,
-.menu img,
+.menu > picture,
+.menu > picture img,
 .shade {
   position: absolute;
   inset: 0;
@@ -32,10 +32,10 @@
 .menu picture[data-shown="true"] {
   opacity: 1;
 }
-.menu img {
+.menu > picture img {
   object-position: 68% 32%;
 }
-:global([data-opening="kept"]) .menu picture,
+:global([data-opening="kept"]) .menu > picture,
 :global([data-opening="kept"]) .slide {
   display: none;
 }
@@ -47,27 +47,16 @@
 }
 .intro {
   margin: 0 var(--margin);
-}
-.place {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  text-transform: uppercase;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.25em;
-}
-.place svg,
-.intro i {
-  color: var(--apricot);
+  width: min(460px, 88vw);
 }
 .intro h1 {
   font: 400 clamp(68px, 8.3vw, 148px)/1.15 Georgia, serif;
   letter-spacing: -0.047em;
-  margin: 18px 0 32px -0.04em;
+  margin: 0 0 25px -0.04em;
   white-space: nowrap;
 }
 .intro i {
+  color: var(--apricot);
   font-weight: 400;
   letter-spacing: -0.05em;
 }
@@ -79,13 +68,16 @@
   gap: 12px;
 }
 .action {
+  margin-top: 12px;
   min-height: 56px;
 }
+.action .modes { width: 100%; }
+.modes button { flex: 1; }
 .action button {
   border-radius: 11px;
   font-size: 17px;
   height: 54px;
-  padding: 0 22px;
+  padding: 0 14px;
   border: 1px solid #fffdf182;
   background: #0b252370;
 }
@@ -94,11 +86,14 @@
   background: #fffdf1;
   border-color: transparent;
 }
-.menu button:hover {
-  background: var(--apricot);
-  color: #102e28;
-  border-color: transparent;
+@media (hover: hover) {
+  .menu button:hover {
+    background: var(--apricot);
+    color: #102e28;
+    border-color: transparent;
+  }
 }
+.menu dialog button:focus-visible { outline-color: #984121; }
 .menu button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 4px;
@@ -108,7 +103,7 @@
   gap: 11px;
   font-size: 17px;
   font-weight: 500;
-  width: min(410px, 100%);
+  width: 100%;
 }
 .track {
   height: 6px;
@@ -163,25 +158,23 @@
 }
 @media (max-aspect-ratio: 4/5) {
   .menu { align-items: flex-end; }
-  .menu img { object-position: center top; height: 78%; }
+  .menu > picture img { object-position: center top; height: 78%; }
   .shade { background: linear-gradient(0deg, #0a2423 22%, #09201ed6 41%, transparent 73%); }
-  .intro { margin-bottom: max(23vh, calc(110px + env(safe-area-inset-bottom))); width: 88%; }
-  .intro h1 { font-size: 14.2vw; margin: 12px 0 22px; }
-  .place { font-size: 11px; gap: 9px; }
-  .place svg { width: 26px; }
+  .intro { margin-bottom: max(15vh, calc(88px + env(safe-area-inset-bottom))); width: 88%; }
+  .intro h1 { font-size: 14.2vw; margin: 0 0 17px; }
   .action .modes { width: 100%; }
   .modes button { flex: 1; flex-direction: column; height: 76px; gap: 5px; white-space: nowrap; padding: 0; }
   .action { min-height: 76px; }
   .action .load { font-size: 15px; }
 }
 @media (max-height: 500px) {
-  .intro { transform: translateY(-24px); }
+  .intro { transform: translateY(-8px); }
   .intro h1 { margin: 5px 0 16px; font-size: min(12vw, 18vh); }
   .slide { bottom: max(8px, env(safe-area-inset-bottom)); }
   .caption { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu picture, .track > div { transition: none; }
+  .menu > picture, .track > div { transition: none; }
 }
 .tools {
   position: absolute;
@@ -210,11 +203,8 @@
   .project { font-size: clamp(12px, 3.45vw, 14px); margin-top: 18px; }
   .modes button { font-size: 14px; }
 }
-@media (max-aspect-ratio: 4/5) {
-  .intro { margin-bottom: max(15vh, calc(88px + env(safe-area-inset-bottom))); }
-}
+
 @media (max-height: 500px) {
-  .intro { transform: translateY(-8px); }
   .tools { top: max(8px, env(safe-area-inset-top)); }
   .project { font-size: 12px; margin-top: 10px; }
 }

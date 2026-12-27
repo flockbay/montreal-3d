@@ -3,6 +3,7 @@ import LanguageSwitch from "./LanguageSwitch";
 import { useText } from "./language";
 import Credits, { Project } from "./Credits";
 import StartScreen from "./StartScreen";
+import { startingAt, startLink, type StartingPoint } from "./startingPoints";
 import { recall } from "./keepsake";
 import contributors from "./contributors.json";
 import {
@@ -613,6 +614,13 @@ export default function Viewer() {
   const [covered, cover] = useState(true);
   const [step, progress] = useState(0);
   const [menu, offer] = useState(false);
+  const [destination, showDestination] = useState<StartingPoint>();
+  const chooseStart = (point: StartingPoint) => {
+    if (point === destination && !error) return;
+    // Each location owns its graphics context, workers and in-flight texture uploads.
+    progress(0);
+    location.replace(startLink(point, location.href));
+  };
   // Where the car stood when the graphics chip was lost.
   const seat = useRef<Point>(undefined);
   const chosen = useRef({ bikes, parking, markings, retail, green });
@@ -634,7 +642,9 @@ export default function Viewer() {
       if (place.name !== areas[0].name || attempt || place !== here) document.title = `Montréal 3D · ${place.name}`;
     };
     entitle();
-    const waiting = seat.current ?? (!resumed && frontDoor(location) ? startOf(here) : undefined);
+    const point = startingAt(here, location.search);
+    showDestination(point);
+    const waiting = seat.current ?? (!resumed && frontDoor(location) ? point?.seat ?? startOf(here) : undefined);
     seat.current = undefined;
     drive(Boolean(waiting));
     setSeason(resumed?.season ?? seasonFrom(params.get("season")));
@@ -748,9 +758,10 @@ export default function Viewer() {
           } else ride(api.bikeView);
           set(api);
           if (choosing) canvas.current!.addEventListener("depart", () => {
+            if (document.querySelector("dialog[open]")) return;
             api.depart("drive");
             cover(false);
-          }, { once: true, signal });
+          }, { signal });
           stand(api.areas);
           canvas.current!.addEventListener("parts", () => stand(api.areas), { signal });
           walk((visiting && !!places.length) || api.startedWalking);
@@ -2019,7 +2030,8 @@ export default function Viewer() {
     </div>
     {(covered || error) && (
       <StartScreen
-        area={area.name}
+        destination={menu ? destination : undefined}
+        choose={chooseStart}
         failed={error}
         step={step}
         enter={menu && scene && step === 8 ? (mode) => {

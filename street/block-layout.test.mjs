@@ -1,14 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { projectedLayouts } from "./block-layout.mjs";
-const json = (file) =>
-  JSON.parse(
-    readFileSync(new URL("../runs/blocks-dense/" + file, import.meta.url)),
-  );
+const study = new URL("../runs/blocks-dense/", import.meta.url);
+const json = (url) => JSON.parse(readFileSync(url, "utf8"));
+const { trial, features } = existsSync(new URL("trial.json", study))
+  ? { trial: json(new URL("trial.json", study)), features: json(new URL("features.json", study)) }
+  : json(new URL("fixtures/block-layout.json", import.meta.url));
+
 test("evaluate measured and filled bays in the viewer coordinate frame and preserve fallback streets", () => {
-  const trial = json("trial.json");
-  const layouts = projectedLayouts(trial, json("features.json"));
+  const layouts = projectedLayouts(trial, features);
   const observations = new Map(trial.observations.map((r) => [r.address, r]));
   assert.equal(layouts.length, observations.size);
   assert.ok(layouts.some((l) => l.openings.some((p) => p.inferred)));

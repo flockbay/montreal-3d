@@ -1,6 +1,6 @@
 # Montréal 3D
 
-[Open the public map](https://montreal3d.org/). A fresh visit starts in Villeray in French. The start screen cycles through four views of Montréal while the nearest street loads. Choose Conduire, À pied or Survoler (Drive, On foot or Fly over in English). On the aerial map, scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.org` after deployment to test the map and catalogue.
+[Open the public map](https://montreal3d.org/). A fresh visit starts in Villeray in French. The start screen cycles through five views of Montréal while the nearest street loads. Open Point de départ to start near a landmark or on Rue Saint-Denis or Rue Beaubien Est. Choose Conduire, À pied or Survoler (Drive, On foot or Fly over in English). On the aerial map, scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.org` after deployment to test the map and catalogue.
 
 ## Entrances and yards
 
@@ -30,7 +30,7 @@ Refresh the GitHub release `map` when the map changes. From the repository root,
 
 ```sh
 island=$(node -p 'require("./street/app/villeray/island/version.json").folder')
-COPYFILE_DISABLE=1 tar -czf map.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district
+COPYFILE_DISABLE=1 tar --format ustar -czf map.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district
 gh release upload map map.tar.gz --clobber
 ```
 
@@ -158,7 +158,7 @@ neighbourhood does. `tiles.ts` and `shapes.ts` are pure and run in a worker. `lo
 
 `npm run build` first runs `homes.mjs`, which divides `public/district/facades.bin` into what the viewer downloads. `homes.bin` has where every drawn home stands, its colours, shops and signs, and who borrows whose drawing. `shells/` has walls, panes, balconies, stairs and the parts of the roofs, by blocks of 300 m. `homes/` has the remaining pieces in squares of 160 m, and `patterns.bin` the 200 homes that others borrow most from. `grounds.bin` has the outlines of the parks. The names in both folders carry a hash of the drawings. A home shows its outline until its square arrives. Leave `facades.bin` out of the release.
 
-`first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). Run `node opening.cjs <base> [folder]` to photograph the four landmarks in wide and portrait crops. The default destination is `public/opening`.
+`first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). Run `node opening.cjs <base> [folder]` against a local capture build with a desktop budget of 12,000,000 pixels in `film.ts`. It renders the five landmarks at 4320 × 2700 and writes wide and portrait WebPs at two resolutions plus thumbnails. The default destination is `public/opening`.
 
 ### Checking the first drive
 
