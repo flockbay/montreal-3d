@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <title>Montréal 3D · Architectural catalogue</title>
+  <link rel="icon" href="/icon.svg" />
+  <link rel="stylesheet" href="library.css" />
+  <body>
+    <header>
+      <svg
+        width="31"
+        height="34"
+        viewBox="0 0 32 34"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+      >
+        <path
+          d="M2 29V9L17 3l13 6v20L17 33 2 29M17 3v30M7 15l6-2v-3l-6 2zM7 30V20l6-1v12M22 12l4 2m-4 4 4 2m-4 4 4 2"
+        /></svg
+      ><b>Frontage</b><span>Architectural catalogue</span
+      ><a href="/">Explore the map ↗</a>
+    </header>
+    <main>
+      <aside>
+        <div class="filters">
+          <div class="kicker">Montréal &nbsp; / &nbsp; Villeray</div>
+          <h1>Montréal 3D</h1>
+          <div id="counts">Loading collection…</div>
+          <div id="categories"></div>
+          <div class="pair">
+            <select aria-label="Street side" id="side">
+              <option value="">Both sides</option>
+              <option value="odd">Odd</option>
+              <option value="even">Even</option>
+            </select>
+            <select aria-label="Building" id="lot"></select>
+          </div>
+        </div>
+        <div id="list" aria-label="Collection"></div>
+      </aside>
+      <section>
+        <div class="title">
+          <div>
+            <div id="address" class="kicker"></div>
+            <h2 id="heading"></h2>
+          </div>
+          <div class="pair">
+            <button id="prev" aria-label="Previous part">←</button
+            ><button id="next" aria-label="Next part">→</button>
+          </div>
+        </div>
+        <div id="stage">
+          <div id="model">
+            <div id="status" role="status">Loading model…</div>
+          </div>
+          <div id="photo" hidden>
+            <img id="reference" alt="Photographic reference" />
+            <div id="angles"></div>
+          </div>
+        </div>
+        <div class="tools">
+          <button id="reset">↺ Reset</button
+          ><button id="compare" hidden>Façade photo</button
+          ><button id="open">Open sample ZIP</button
+          ><input type="file" hidden accept=".zip,application/zip" id="zip" /><a
+            download
+            id="download"
+            >GLB ↓</a
+          >
+        </div>
+        <div class="meta">
+          <div id="dimensions"></div>
+          <div class="notes">
+            <span id="accuracy"></span>
+            <span id="hint">Drag to rotate. Pinch or scroll to zoom.</span>
+          </div>
+          <details id="yard">
+            <summary>Front yard <span id="depth"></span></summary>
+            <p id="audit"></p>
+            <a href="Setbacks.csv" download>All setback measurements ↓</a>
+          </details>
+          <small
+            >Adapted from Ville de Montréal and CMM data ·
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+            · <a href="credits.txt">Credits</a></small
+          >
+        </div>
+      </section>
+    </main>
+    <script type="module" src="library.js"></script>
+  </body>
+</html>
