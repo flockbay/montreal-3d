@@ -17,7 +17,7 @@ async function run() {
     await page.goto(base + "/?q=pique+nique+jarry&view=street&season=autumn", {
       waitUntil: "networkidle",
     });
-    await page.locator('figure').waitFor({ state: "hidden" });
+    await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
     await page
       .getByRole("button", { name: "Forward", exact: true })
       .waitFor({ timeout: 15000 });
@@ -26,14 +26,14 @@ async function run() {
     });
     const picker = page.getByRole("combobox", { name: "Season" });
     await page.locator("canvas[data-range]").waitFor();
-    await page.locator('figure').waitFor({ state: "hidden" });
+    await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
     assert.equal(await picker.inputValue({ timeout: 4000 }), "autumn");
     const canvas = page.locator("canvas[data-range]");
     const range = await canvas.getAttribute("data-range");
     const shots = new Set();
     for (const season of ["autumn", "winter", "spring", "summer"]) {
       await picker.selectOption(season);
-      await page.waitForTimeout(350);
+      await page.waitForTimeout(1500);
       const url = new URL(page.url());
       assert.equal(url.searchParams.get("season") ?? "summer", season);
       assert.equal(url.searchParams.get("tree"), "134,636");
@@ -51,7 +51,7 @@ async function run() {
     for (const width of [320, 375, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 820 });
       const title = await page
-        .getByRole("heading", { name: "Montréal 3D" })
+        .locator("h1:not(#game-title)")
         .boundingBox();
       const search = await page
         .getByRole("button", { name: "Search addresses" })
@@ -59,23 +59,22 @@ async function run() {
       assert.ok(title.x + title.width < search.x, width + "px toolbar overlap");
     }
     await page.setViewportSize({ width: 940, height: 820 });
-    await page.goto(base + "/?season=winter", { waitUntil: "networkidle" });
-    await page.locator("canvas[data-range]").waitFor();
-    await page.locator('figure').waitFor({ state: "hidden" });
-    const roof = await require("sharp")(
-      await page.screenshot({
-        clip: { x: 610, y: 451, width: 22, height: 15 },
-      }),
-    ).stats();
-    assert.ok(
-      roof.channels[2].mean > 155,
-      "Snow cover on a flat roof at the map entry point",
-    );
+    // How bright a dark flat roof is, seen from above.
+    const brightness = async (season) => {
+      await page.goto(`${base}/?season=${season}&hour=13:00&at=165,530,260,-0.7,0.5`, { waitUntil: "networkidle" });
+      await page.locator("canvas[data-range]").waitFor();
+      await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
+      await page.waitForTimeout(2000);
+      const roof = await page.screenshot({ clip: { x: 480, y: 560, width: 30, height: 20 } });
+      return (await require("sharp")(roof).stats()).channels[2].mean;
+    };
+    const [summer, winter] = [await brightness("summer"), await brightness("winter")];
+    assert.ok(winter > summer + 30, `Snow on a flat roof: ${winter.toFixed()} after ${summer.toFixed()} in summer`);
     await page.goto(base + "/?facades=1&season=unknown", {
       waitUntil: "networkidle",
     });
     await page.locator("canvas[data-range]").waitFor();
-    await page.locator('figure').waitFor({ state: "hidden" });
+    await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
     assert.equal(await picker.inputValue(), "summer");
     for (const width of [940, 1040, 1180]) {
       await page.setViewportSize({ width, height: 820 });

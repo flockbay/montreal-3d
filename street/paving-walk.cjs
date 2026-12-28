@@ -21,7 +21,7 @@ async function run() {
     await page.goto(base + "/villeray.html?q=7473+drolet&view=street", {
       waitUntil: "networkidle",
     });
-    await page.locator('figure').waitFor({ state: "hidden" });
+    await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
     const ground = await page.screenshot({
       clip: { x: 540, y: 590, width: 310, height: 150 },
     });
@@ -31,7 +31,10 @@ async function run() {
     await page.goto(base + "/villeray.html?crossing=220", {
       waitUntil: "networkidle",
     });
-    await page.locator('figure').waitFor({ state: "hidden" });
+    await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
+    await page.locator("canvas[data-range]").waitFor();
+    // The paint comes from a worker, after the first picture.
+    await page.waitForTimeout(3000);
     const image = await sharp(await page.screenshot())
       .removeAlpha()
       .raw()
