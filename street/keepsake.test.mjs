@@ -58,3 +58,15 @@ test("a tab counts as alive until it is left", () => {
   stop.abort();
   assert.equal(recall(shelf), undefined);
 });
+
+test("flight can resume before the first picture, even when a reload interrupts takeoff", async () => {
+  const { remember, forget } = await import("./app/villeray/keepsake.ts");
+  const shelf = shelfOf();
+  const view = { address: "/", season: "summer", hour: 14, stance: { eye: [120, 240, 310], target: [45, 6, 80] } };
+  remember(shelf, view);
+  assert.deepEqual(recall(shelf), view);
+  assert.deepEqual(opening("", "reload", Object.fromEntries(shelf.held)), ["kept", undefined]);
+  assert.equal(opening("?start=other", "reload", Object.fromEntries(shelf.held))[0], "linked");
+  forget(shelf);
+  assert.equal(recall(shelf), undefined);
+});

@@ -600,13 +600,14 @@ export async function quarter(
       seen = range;
       let renewed = false,
         parked = false;
-      architecture.visible = municipal && range < frontsUpTo;
+      const showFronts = range < (phone ? 240 : frontsUpTo);
+      architecture.visible = municipal && showFronts;
       observed.visible = municipal;
       // From the street the homes further off hide behind those nearby.
-      if (architecture.visible) architecture.horizon(x, z, range < 165 ? 520 : 420 + range * 4);
+      if (architecture.visible) architecture.horizon(x, z, phone || range < 165 ? 520 : 420 + range * 4);
       const building = !arrived && architecture.advance();
       if (building && !architecture.waiting()) renewed = true;
-      blocks.show(municipal, range >= frontsUpTo);
+      blocks.show(municipal, !showFronts);
       blocks.approach(x, z, range);
       if (blocks.outfit.focus(x, z, walking ? 60 : range, architecture)) renewed = true;
       if (far?.park?.setRange(range, x, z)) renewed = parked = true;

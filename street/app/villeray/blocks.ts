@@ -270,7 +270,7 @@ export function buildings(
     approach(x: number, z: number, range: number) {
       // From the street nobody sees further than this, and from above everything.
       const across = range < 165 ? (phone ? 900 : 1100) : Infinity;
-      const reach = T.MathUtils.clamp(range * 2 + 220, phone ? 260 : 340, phone ? 950 : 1300);
+      const reach = T.MathUtils.clamp(range * 2 + 220, phone ? 260 : 340, phone ? 350 : 1300);
       if (
         spot &&
         Math.hypot(x - spot[0], z - spot[1]) < 40 &&

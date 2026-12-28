@@ -55,3 +55,22 @@ test("the shore loads when approaching water or looking down at the district", a
   for (const pool of pools) assert.equal(needed(...pool[0][0], 0), true);
   assert.equal(waterInView([], [])(0, 0, 500), false);
 });
+
+test("a phone over either starting street keeps the neighbouring district in the island layer", () => {
+  for (const plot of plots.slice(0, 2)) {
+    const [x, z] = startOf(plot.area);
+    const view = { ...street, x, z, phone: true, range: 365 };
+    assert.deepEqual(nextArea(zones, [plot.slug], view), {});
+    const other = plots.find((p) => p.slug !== plot.slug);
+    assert.deepEqual(nextArea(zones, [plot.slug, other.slug], view), { leave: other.slug });
+    assert.equal(nextArea(zones, [other.slug], view).raise, plot.slug);
+  }
+});
+
+test("a phone keeps a bounded skyline as the aerial view moves", async () => {
+  const { skylineTiles } = await import("./app/villeray/neighbours.ts");
+  const view = Array.from({ length: 11 }, (_, i) => ({ i, j: 0, away: i * 200 }));
+  assert.deepEqual(skylineTiles(view, true), view.slice(0, 4));
+  assert.deepEqual(skylineTiles(view, false), view);
+  assert.deepEqual(skylineTiles(view.slice(0, 2), true), view.slice(0, 2));
+});

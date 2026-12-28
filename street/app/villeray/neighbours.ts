@@ -25,8 +25,9 @@ export function nextArea(
   visited?: string,
 ): { raise?: string; leave?: string } {
   const above = range >= 165;
-  const ahead = above ? 650 : phone ? 110 : 180;
-  const behind = above ? 1100 : phone ? 360 : 520;
+  // In flight a phone uses the island layer until the focus actually enters another district.
+  const ahead = phone ? (above ? 0 : 110) : above ? 650 : 180;
+  const behind = phone ? (above ? 80 : 360) : above ? 1100 : 520;
   const seconds = above ? 0 : Math.min(9, (behind - ahead - 30) / Math.max(1, Math.hypot(vx, vz)));
   const near = zones.map(({ plot, zone }) => {
     const away = zone.away(x, z);
@@ -37,6 +38,7 @@ export function nextArea(
   if (last && last.away > behind) return { leave: last.slug };
   const next = near.filter((q) => !up.includes(q.slug) && q.soon < ahead).sort((a, b) => a.soon - b.soon)[0];
   if (!next) return {};
+  if (above && phone && near.some((q) => up.includes(q.slug) && q.away <= 0)) return {};
   if (phone && up.length >= 2)
     return last && last.away > 0 && next.away < last.away - 40 ? { leave: last.slug } : {};
   return { raise: next.slug };
@@ -46,6 +48,11 @@ export function nextArea(
 export function tileRadius(phone: boolean, range: number) {
   if (range < 165) return phone ? { near: 350, middle: 1200 } : { near: 550, middle: 2200 };
   return { near: range >= 1200 ? 0 : phone ? 600 : 1000, middle: phone ? 2600 : 5000 };
+}
+
+/** Nearest first. Four 2 km squares cover a phone even at the junction of four tiles. */
+export function skylineTiles<T>(nearest: T[], phone: boolean) {
+  return phone ? nearest.slice(0, 4) : nearest;
 }
 
 /** A district shares one water surface and reflection camera across its basins. */

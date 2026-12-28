@@ -11,7 +11,7 @@ export type Keepsake = {
   /** On the clock of the streets. */
   hour?: number;
   stance: Stance;
-  picture: string;
+  picture?: string;
 };
 /** What a view goes on with that was left before. */
 export type Resumed = Pick<Keepsake, "season" | "hour"> & { stance?: Stance };
@@ -41,7 +41,7 @@ export function chooseOpening(shelfName: string, alive: string) {
       kept?.address === location.pathname + location.search + location.hash
     ) {
       opening = "kept";
-      root.style.setProperty("--kept", `url(${kept.picture})`);
+      if (kept.picture) root.style.setProperty("--kept", `url(${kept.picture})`);
     }
   } catch {}
   root.dataset.opening = opening;
@@ -64,6 +64,15 @@ export function live(shelf: Shelf, window: EventTarget, signal: AbortSignal) {
   window.addEventListener("pageshow", mark, { signal });
   window.addEventListener("pagehide", () => shelf.removeItem(alive), { signal });
 }
+/** The camera can survive an interrupted takeoff before a frame settles enough to photograph. */
+export function remember(shelf: Shelf, view: Keepsake) {
+  try {
+    shelf.setItem(shelfName, JSON.stringify(view));
+  } catch {
+    // A full or disabled session store must not stop the camera.
+  }
+}
+
 /** Copies the picture while it is still on the canvas, then keeps it with its view. */
 export function keep(
   shelf: Shelf,
@@ -82,11 +91,7 @@ export function keep(
       reader.onload = () => {
         const picture = String(reader.result);
         document.documentElement.style.setProperty("--kept", `url(${picture})`);
-        try {
-          shelf.setItem(shelfName, JSON.stringify({ ...view, picture }));
-        } catch {
-          shelf.removeItem(shelfName);
-        }
+        remember(shelf, { ...view, picture });
       };
       reader.readAsDataURL(blob);
     },

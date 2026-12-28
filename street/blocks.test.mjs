@@ -128,3 +128,12 @@ test("an area without mapped buildings has nothing to wait for", async () => {
   await scene.first();
   scene.dispose();
 });
+
+test("climbing above the street on a phone fills the skyline without building distant balconies", async () => {
+  const { scene, see, full, places } = street(true);
+  await see(...areas[0].start);
+  await see(...areas[0].start, 365);
+  assert.equal(scene.children.filter((g) => g.visible).length, places.length);
+  assert.ok(full.length <= 16, String(full.length));
+  scene.dispose();
+});

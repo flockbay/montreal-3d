@@ -1,7 +1,7 @@
 import { gameStarted } from "./visits";
 import { text } from "./locale";
 import { tourFrames } from "./trial";
-import { addressOf, forget, keep, live, type Resumed, type Stance } from "./keepsake";
+import { addressOf, forget, keep, live, remember, type Resumed, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
 import { foliage } from "./foliage";
 import { pickTree } from "./forest";
@@ -1128,7 +1128,7 @@ export async function start(
         first.surround(target().x, target().z, false);
       }
       canvas.dispatchEvent(new Event("whole"));
-      if (!Number.isFinite(center[0])) rehearse();
+      if (!phone && !Number.isFinite(center[0])) rehearse();
     }
     if (dirty) {
       canvas.dataset.range = r.toFixed(2);
@@ -1499,6 +1499,7 @@ export async function start(
   function rise() {
     const { x, z } = target();
     orbitAt(x, z, 365, yaw, 0.91);
+    remember(sessionStorage, { address: addressOf(location), season: shown.season, hour: day.clock.hour, stance: stance() });
   }
   /** Goes on to the next place to watch from. */
   function changeView() {

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { tileRadius } from "./neighbours.ts";
+import { skylineTiles, tileRadius } from "./neighbours.ts";
 import { breath } from "./breath.ts";
 import { client } from "./tasks.ts";
 import { inside, type Point } from "./geo.ts";
@@ -446,13 +446,16 @@ export async function openCity(
     const tile = up.get(key)!;
     up.delete(key);
     group.remove(tile.group);
+    release(tile);
+    relieve(tile, false);
+  }
+  function release(tile: Up) {
     for (const mesh of [tile.ground, ...tile.bodies.map(({ mesh }) => mesh)]) mesh.geometry.dispose();
     tile.ground.material[0].dispose();
     tile.cover.dispose();
     tile.wood?.mesh.dispose();
     undress(tile);
     if (tile.street) clear(tile.street);
-    relieve(tile, false);
   }
   /** Tells the coarser tile that a finer one took over a square of it, or left it. */
   function relieve({ kind, i, j }: Pick<Up, "kind" | "i" | "j">, taken: boolean) {
@@ -507,11 +510,13 @@ export async function openCity(
     show(tile.cover, picture);
     changed(false);
   }
+  let skyline = new Set<string>();
+  const leftBehind = (kind: Kind, key: string) => phone && kind === "middle" && !skyline.has(key);
   async function open(kind: Kind, i = 0, j = 0) {
     const plan = plans[kind],
       far = kind === "far",
       key = far ? "far" : keyOf(kind, i, j);
-    const wide = far ? (phone ? 2048 : 4096) : kind === "near" ? coarse : 1024;
+    const wide = far ? (phone ? 2048 : 4096) : coarse;
     const made = await ask("open", address(key), kind, {
       i, j, wide,
       high: Math.round((wide * plan.size[1]) / plan.size[0]),
@@ -519,6 +524,10 @@ export async function openCity(
       every,
     });
     signal.throwIfAborted();
+    if (leftBehind(kind, key)) {
+      made.cover.close();
+      return;
+    }
     const tile = build(kind, i, j, far ? (index.corner as Point) : [i * plan.size[0], j * plan.size[1]], made);
     for (const { kind: finer, i, j } of up.values()) {
       if (finer === "far" || finer === kind) continue;
@@ -535,6 +544,11 @@ export async function openCity(
         await turn.take();
         signal.throwIfAborted();
       }
+    // The focus may have moved during shader compilation or the ground handoff.
+    if (leftBehind(kind, key)) {
+      made.cover.close();
+      return release(tile);
+    }
     arrange(tile);
     up.set(key, tile);
     // Cars and lamps ask how high the ground is, which this tile knows from now on.
@@ -622,13 +636,18 @@ export async function openCity(
   function tend() {
     if (!around) return;
     const { x, z, near, middle } = around;
-    queue = [...(near ? wanted("near", x, z, near) : []), ...wanted("middle", x, z, middle)];
+    const horizon = skylineTiles(wanted("middle", x, z, middle), phone);
+    if (phone) skyline = new Set(horizon.map(({ i, j }) => keyOf("middle", i, j)));
+    queue = [...(near ? wanted("near", x, z, near) : []), ...horizon];
     // What was left behind goes first, so that both never count at once.
-    for (const [key, { kind, i, j }] of [...up])
-      if (kind !== "far" && (away(kind, i, j, x, z) > (kind === "near" ? near * 1.3 : middle * 1.2) || !spared(kind, i, j))) {
+    for (const [key, { kind, i, j }] of [...up]) {
+      if (kind === "far") continue;
+      const limit = kind === "near" ? near * 1.3 : middle * 1.2;
+      if (leftBehind(kind, key) || away(kind, i, j, x, z) > limit || !spared(kind, i, j)) {
         drop(key);
         changed(false);
       }
+    }
     next();
   }
   /** The finest tile that stands at a place. */
