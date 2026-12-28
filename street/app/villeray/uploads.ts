@@ -13,6 +13,8 @@ const users = new WeakMap<object, number>();
 const count = (held: Held | null | undefined, more: 1 | -1) => {
   if (held) users.set(listOf(held), (users.get(listOf(held)) ?? 0) + more);
 };
+// How three takes the numbers of a shape off the chip. It only listens to the shapes that it has drawn.
+let release: ((event: T.Event<"dispose", T.BufferGeometry>) => void) | undefined;
 const { setAttribute, deleteAttribute, setIndex, dispose } = T.BufferGeometry.prototype;
 Object.assign(T.BufferGeometry.prototype, {
   setAttribute(this: T.BufferGeometry, name: string, held: Held) {
@@ -35,8 +37,11 @@ Object.assign(T.BufferGeometry.prototype, {
     const shared = (held: Held) => !listOf(held).array && users.get(listOf(held))! > 1;
     for (const [name, held] of Object.entries(this.attributes)) if (shared(held)) this.deleteAttribute(name);
     if (this.index && shared(this.index)) this.setIndex(null);
+    const own = [this.index, ...Object.values(this.attributes)].flatMap((held) => (held ? [listOf(held)] : []));
+    // The last user of numbers that came to the chip with another shape may never have been drawn itself.
+    if (release && own.some((list) => uploaded.has(list) && users.get(list) === 1)) this.addEventListener("dispose", release);
     dispose.call(this);
-    for (const held of [this.index, ...Object.values(this.attributes)]) if (held) uploaded.delete(listOf(held));
+    for (const list of own) uploaded.delete(list);
   },
 });
 
@@ -192,11 +197,17 @@ export function sender(render: Pick<T.WebGLRenderer, "render" | "getRenderTarget
     const { start, count } = shape.drawRange,
       before = render.getRenderTarget();
     stand.geometry = shape;
+    if (!release)
+      shape.addEventListener = (kind, hear) => {
+        if (kind === "dispose") release = hear as typeof release;
+        T.BufferGeometry.prototype.addEventListener.call(shape, kind, hear as never);
+      };
     // The chip gets all of the shape and draws none of it.
     shape.setDrawRange(0, 0);
     render.setRenderTarget(spot);
     render.render(stage, eye);
     render.setRenderTarget(before);
+    delete (shape as Partial<T.BufferGeometry>).addEventListener;
     shape.setDrawRange(start, count);
     stand.geometry = empty;
   }

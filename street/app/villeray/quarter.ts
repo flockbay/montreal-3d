@@ -57,7 +57,7 @@ import { benches, stoops, type Seat } from "./bustle/seats";
 import type { floors } from "./onfoot/floors";
 import { breath, inTurns } from "./breath";
 import { touched } from "./touch";
-import { letGoOf } from "./discard";
+import { letGoOf, letGoOfShapes } from "./discard";
 
 /** Names of an area that its map does not have, and those to suggest. */
 export type Spots = { explore: Place[]; also: Place[]; about: string[]; aboutFr?: string[] };
@@ -748,6 +748,7 @@ export async function quarter(
       paths.dispose();
       texture.dispose();
       stage.skyline.forget(slug);
+      yield* letGoOfShapes(side, world);
       yield* letGoOf(render, group, world, () => [...stage.foliage.kept(), ...(facing ? [facing] : [])]);
     },
   };

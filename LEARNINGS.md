@@ -2257,3 +2257,17 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The dimensions are estimated from photographs and published lengths, not measured. Every ambulance and fire engine carries the same number. The doors of a bus open as one panel, and its driver gets in at the front right. The postal van and the white van are as they were.
 
 **Next test.** Xavier drives the bus and the garbage truck and says what still looks wrong beside a photograph.
+
+## Shapes that stayed on the graphics chip when a neighbourhood went
+
+**Question.** Why does an open map take more and more memory?
+
+**Inputs.** The live map in Chrome with Metal on the mini: ten minutes at rest from above and at street level, and laps of four places in La Petite-Patrie that take the area down and put it up again. Every buffer on the graphics chip was compared with what the scene still draws, and a traced build named where the others were made.
+
+**Causes.** At rest nothing grew. Each return of the area left 28 to 38 MB behind. The street side of an area stands outside its group, so nobody gave back its painted lanes, cracks and patches (about 20 MB). The ground and the panes of the landmarks share their points between shapes. three.js only hears of the end of a shape that it has drawn, so the points stayed when the last to go had never been on screen.
+
+**Outcome.** [`letGoOfShapes`](street/app/villeray/discard.ts) also gives back the street side, and [`uploads.ts`](street/app/villeray/uploads.ts) has three.js release shared points with their last user. After three laps the chip holds 239 MB of shapes, the same as after one, where it held 340 MB and rose by about 30 MB a lap. Three views before and after a return look the same.
+
+**Limitations.** Buffers were counted, not pictures, whose number did not grow. The graphics process still takes about 1.4 GB for one open map at 1440 by 900.
+
+**Next test.** What fills those 1.4 GB, and what a hidden tab could give back.

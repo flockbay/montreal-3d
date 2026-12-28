@@ -165,3 +165,29 @@ test("numbers that the page still has are sent again after their shape was given
   once(points);
   assert.ok(points.array, "the chip has no copy, so the page keeps its own until it does");
 });
+test("numbers leave the chip with the last shape that uses them, also when no picture ever showed that one", async () => {
+  const { sender, lighten } = await import("./app/villeray/uploads.ts");
+  const held = new Set();
+  // As three does: it hears of a shape's end only once it has drawn it, and then takes its numbers off the chip.
+  const listsOf = (g) => [g.index, ...Object.values(g.attributes)].filter(Boolean);
+  const gone = ({ target }) => (listsOf(target).forEach((list) => held.delete(list)), target.removeEventListener("dispose", gone));
+  const chip = {
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    render(stage) {
+      const { geometry } = stage.children[0];
+      if (!geometry.hasEventListener("dispose", gone)) geometry.addEventListener("dispose", gone);
+      for (const list of listsOf(geometry)) if (!held.has(list)) (held.add(list), list.onUploadCallback());
+    },
+  };
+  const points = new T.BufferAttribute(new Float32Array(30000), 3),
+    [seen, unseen] = [0, 1].map(() => new T.Mesh(new T.BufferGeometry().setAttribute("position", points)));
+  const world = new T.Scene().add(seen, unseen);
+  lighten(world);
+  for (const _ of sender(chip)(world, 1e6));
+  assert.deepEqual([...held], [points]);
+  seen.geometry.dispose();
+  assert.deepEqual([...held], [points], "the other shape is still to be drawn with them");
+  unseen.geometry.dispose();
+  assert.deepEqual([...held], []);
+});

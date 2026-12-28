@@ -14,7 +14,7 @@ const { keptLines, laidStreets, streets } = await import("./app/villeray/bustle/
 const { across, Skyline } = await import("./app/villeray/skyline.ts");
 const { wholeGround } = await import("./app/villeray/wholeGround.ts");
 const { atOnce } = await import("./app/villeray/chores.ts");
-const { letGoOf } = await import("./app/villeray/discard.ts");
+const { letGoOf, letGoOfShapes } = await import("./app/villeray/discard.ts");
 hooks.deregister();
 
 test("works keep to the streets of their own map when several maps are listed as one", () => {
@@ -104,4 +104,22 @@ test("when another part of the city comes up, only the streets that it touches l
   assert.ok(looks.length && looks.every((z) => z > 390));
   const paths = ({ lanes }) => lanes.map(({ drive, ride }) => [drive, ride]);
   assert.deepEqual(paths(now), paths(lay(["a", "a", "a b"])));
+});
+
+test("the shapes of a part that goes are given back, and those that others are drawn with stay", () => {
+  const gone = [],
+    shape = (name) => {
+      const g = new T.BufferGeometry();
+      g.addEventListener("dispose", () => gone.push(name));
+      return g;
+    };
+  const [own, shared] = [shape("own"), shape("shared")],
+    look = new T.MeshBasicMaterial(),
+    many = new T.InstancedMesh(own, look, 2);
+  many.addEventListener("dispose", () => gone.push("places"));
+  look.addEventListener("dispose", () => gone.push("look"));
+  const side = new T.Group().add(many, new T.Mesh(shared, look)),
+    world = new T.Group().add(new T.Mesh(shared, look));
+  for (const _ of letGoOfShapes(side, world));
+  assert.deepEqual(gone, ["places", "own"]);
 });

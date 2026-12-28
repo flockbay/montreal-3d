@@ -1,18 +1,24 @@
 import * as T from "three";
 import type { Chore } from "./chores.ts";
 
-type Drawn = { meshes: T.Mesh[]; shapes: Set<T.BufferGeometry>; materials: Set<T.Material>; pictures: Set<T.Texture> };
-
-/** Everything that a part of the scene is drawn with. */
-function drawnWith(render: T.WebGLRenderer, part: T.Object3D): Drawn {
-  const all: Drawn = { meshes: [], shapes: new Set(), materials: new Set(), pictures: new Set() };
+/** What draws something in a part of the scene, and the shapes it is drawn with. */
+function shapesOf(part: T.Object3D) {
+  const meshes: T.Mesh[] = [],
+    shapes = new Set<T.BufferGeometry>();
   part.traverse((o) => {
     if (!(o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points)) return;
-    all.meshes.push(o as T.Mesh);
-    all.shapes.add(o.geometry);
+    meshes.push(o as T.Mesh);
+    shapes.add(o.geometry);
+  });
+  return { meshes, shapes };
+}
+/** The materials and pictures that a part of the scene is drawn with. */
+function drawnWith(render: T.WebGLRenderer, part: T.Object3D) {
+  const all = { materials: new Set<T.Material>(), pictures: new Set<T.Texture>() };
+  for (const o of shapesOf(part).meshes) {
     const { customDepthMaterial, customDistanceMaterial } = o;
     for (const material of [o.material, customDepthMaterial ?? [], customDistanceMaterial ?? []].flat() as T.Material[]) all.materials.add(material);
-  });
+  }
   for (const material of all.materials) for (const picture of picturesOf(render, material)) all.pictures.add(picture);
   return all;
 }
@@ -31,14 +37,11 @@ export function picturesOf(render: T.WebGLRenderer, material: T.Material) {
   return values.filter((one): one is T.Texture => one instanceof T.Texture);
 }
 
-/**
- * Gives back what a part of the scene took on the graphics chip once it is out of the `world`, a little at a time: all
- * but what others there are drawn with too, and what is `kept` for the next part.
- */
-export function* letGoOf(render: T.WebGLRenderer, part: T.Object3D, world: T.Object3D, kept: () => readonly (T.Material | T.Texture)[] = () => []): Chore {
-  const mine = drawnWith(render, part);
+/** Gives back the shapes of a part of the scene that is out of the `world`, a little at a time: all that others there are not drawn with. */
+export function* letGoOfShapes(part: T.Object3D, world: T.Object3D): Chore {
+  const mine = shapesOf(part);
   yield;
-  const { shapes } = drawnWith(render, world);
+  const { shapes } = shapesOf(world);
   yield;
   for (const mesh of mine.meshes) {
     if (!(mesh instanceof T.InstancedMesh || mesh instanceof T.BatchedMesh)) continue;
@@ -49,6 +52,15 @@ export function* letGoOf(render: T.WebGLRenderer, part: T.Object3D, world: T.Obj
     if (!shapes.has(shape)) shape.dispose();
     yield;
   }
+}
+
+/**
+ * Gives back what a part of the scene took on the graphics chip once it is out of the `world`, a little at a time: all
+ * but what others there are drawn with too, and what is `kept` for the next part.
+ */
+export function* letGoOf(render: T.WebGLRenderer, part: T.Object3D, world: T.Object3D, kept: () => readonly (T.Material | T.Texture)[] = () => []): Chore {
+  const mine = drawnWith(render, part);
+  yield* letGoOfShapes(part, world);
   // The world may have changed meanwhile, so who still uses the rest is asked last.
   const others = drawnWith(render, world);
   for (const one of kept()) {
