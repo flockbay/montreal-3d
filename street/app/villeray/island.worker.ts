@@ -1,4 +1,5 @@
 import type { IslandTasks, Opened } from "./openCity.ts";
+import { mountainTile, type MountainPark } from "./island/mountainPark.ts";
 import { paint } from "./island/cover.ts";
 import { dressing, standing } from "./island/dressing.ts";
 import { crowns } from "./island/looks.ts";
@@ -9,9 +10,16 @@ import { tileOf, unzipped, type Tile } from "./island/tiles.ts";
 import { serve } from "./tasks.ts";
 
 const read = async (address: string, across?: number) => tileOf(await unzipped(await fetch(address)), across);
-function painted(tile: Tile, plan: Plan, wide: number, high: number) {
+async function readPark(url: string): Promise<MountainPark | undefined> {
+  try {
+    return JSON.parse(new TextDecoder().decode(await unzipped(await fetch(url))));
+  } catch (error) {
+    console.warn("Park detail unavailable", url, error);
+  }
+}
+function painted(tile: Tile, plan: Plan, wide: number, high: number, i: number, j: number, paths?: MountainPark["paths"]) {
   const sheet = new OffscreenCanvas(wide, high);
-  paint(sheet.getContext("2d", { willReadFrequently: true })!, tile, plan, wide, high);
+  paint(sheet.getContext("2d", { willReadFrequently: true })!, tile, plan, wide, high, paths && { paths, i, j });
   return createImageBitmap(sheet);
 }
 /** Every list that does not lie in the same memory as another moves instead of being copied. */
@@ -26,22 +34,24 @@ serve<IslandTasks>({
     const shape = dressing(await read(address), plans.near, { cars: false });
     return [shape, [...heldBy(shape)]];
   },
-  async paint(address, wide, i, j) {
+  async paint(address, wide, i, j, paths) {
     const tile = await read(address);
     paveRink(tile, "near", i, j);
-    const picture = await painted(tile, plans.near, wide, wide);
+    const picture = await painted(tile, plans.near, wide, wide, i, j, paths);
     return [picture, [picture as unknown as ArrayBuffer]];
   },
   async open(address, kind, { i, j, wide, high, across, every }) {
     const plan = plans[kind],
-      tile = await read(address, across),
+      url = mountainTile(kind, i, j),
+      [tile, park] = await Promise.all([read(address, across), url ? readPark(url) : undefined]),
       mountain = royal(tile, kind, i, j);
     const found: Opened = {
       ground: ground(tile, plan),
       bodies: bodies(tile, plan, mountain?.replaced),
       landmarks: mountain?.shape,
       decks: tile.deckPoints.length ? decks(tile, plan) : undefined,
-      cover: await painted(tile, plan, wide, high),
+      park,
+      cover: await painted(tile, plan, wide, high, i, j, park?.paths),
       heights: tile.heights,
       shares: kind === "near" ? undefined : Uint8Array.from({ length: tile.leaves.length * 2 }, (_, n) => (n % 2 ? tile.built[n >> 1] ?? 0 : tile.leaves[n >> 1])),
     };

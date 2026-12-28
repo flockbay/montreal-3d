@@ -269,7 +269,7 @@ type Register = {
  * trees as x, z, height and radius in decimetres, brightness, and 1 when slim.
  */
 export function* planting(
-  data: District,
+  data: Pick<District, "trees" | "heights" | "walk" | "road">,
   forest: Forest,
   worn: Foliage = foliage(null, false),
   hedges: [number, number, number][] = [],
@@ -486,6 +486,7 @@ export function* planting(
   function plant(model: Plant, n: number) {
     models[n] = model;
     const room = members[n];
+    if (!room) return;
     const made = (["near", "middle"] as const).map((level): Batch => {
       const data = new Float32Array(room * stride);
       const buffer = new T.InstancedInterleavedBuffer(data, stride);
@@ -635,7 +636,7 @@ export function* planting(
       const { center, radius } = bed.boundingSphere!;
       bed.visible = center.distanceTo(eye) - radius < 110;
     }
-    for (const { near, middle } of batches) near.count = middle.count = 0;
+    batches.forEach(({ near, middle }) => { near.count = middle.count = 0; });
     const furthest = shared.middle.value.y,
       nearest = shared.near.value;
     const about = furthest * widest + slack + thrown;
@@ -658,7 +659,7 @@ export function* planting(
       if (far < nearest.y) near.data.set(row, near.count++ * stride);
       if ((off + slack) / reach > nearest.x) middle.data.set(row, middle.count++ * stride);
     }
-    for (const { near, middle } of batches)
+    batches.forEach(({ near, middle }) => {
       for (const batch of [near, middle]) {
         if (batch.count) {
           batch.buffer.clearUpdateRanges();
@@ -670,6 +671,7 @@ export function* planting(
           mesh.geometry.instanceCount = batch.count;
         }
       }
+    });
   }
 
   const square = new T.BufferGeometry();

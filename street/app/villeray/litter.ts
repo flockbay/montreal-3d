@@ -85,7 +85,7 @@ function scatter(size: number) {
 }
 
 /** Fallen leaves around the walker. */
-export function fallen(data: District, phone: boolean) {
+export function fallen(data: Pick<District, "road" | "walk" | "heights">, phone: boolean) {
   const [most, range] = phone ? [1000, 26] : [4200, 48];
   const square = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const mesh = new T.InstancedMesh(

@@ -1,4 +1,9 @@
 import * as T from "three";
+import { groveOf, type MountainPark } from "./island/mountainPark.ts";
+import type { mountainGrounds } from "./mountainGrounds";
+import type { Stage } from "./quarter";
+import type { Season } from "./seasons";
+import type { Sight } from "./sight";
 import { skylineTiles, tileRadius } from "./neighbours.ts";
 import { breath } from "./breath.ts";
 import { client } from "./tasks.ts";
@@ -28,6 +33,7 @@ export type Opened = {
   ground: Shape;
   bodies: Shape;
   landmarks?: Shape;
+  park?: MountainPark;
   decks?: Shape;
   cover: ImageBitmap;
   heights: Int16Array;
@@ -42,7 +48,7 @@ export type IslandTasks = {
   /** What stands along the streets of a near tile, for those who are close to it. */
   dress(address: string): Shape;
   /** The picture of the ground of a near tile, so many points wide. */
-  paint(address: string, wide: number, i: number, j: number): ImageBitmap;
+  paint(address: string, wide: number, i: number, j: number, paths?: MountainPark["paths"]): ImageBitmap;
   open(address: string, kind: Kind, how: { i: number; j: number; wide: number; high: number; across?: number; every: number }): Opened;
 };
 
@@ -179,6 +185,8 @@ type Up = {
   drawn: { mesh: T.Mesh; laid: Laid; stretches: Stretch[] }[];
   wood?: { mesh: T.InstancedMesh; places: Float32Array; tones: Float32Array; homes: Uint8Array };
   /** What stands along its streets, while someone is close. */
+  emptyStreet?: boolean;
+  mountain?: { data: MountainPark; grove: ReturnType<typeof groveOf>; grounds?: ReturnType<typeof mountainGrounds>; ready?: boolean };
   dressed?: { mesh: T.Mesh; squares: Part[][] };
   /** Its streets in the metres of the page. */
   street?: Furnished & { names: Candidates[] };
@@ -188,6 +196,7 @@ type Up = {
   /** The shores of its waters, from its corner. */
   shores?: Point[][];
   cover: T.Texture;
+  leaves?: T.DataTexture;
   /** Whether its ground is painted as fine as those need it who stand on it. */
   sharp: boolean;
   /** The squares of it that finer tiles draw. */
@@ -195,6 +204,8 @@ type Up = {
   /** What the detailed maps leave of its ground. */
   shared?: ReturnType<typeof sharedCells>;
 };
+const treeKey = (places: ArrayLike<number>, k: number) =>
+  Math.round(places[k * 16 + 12] * 10) * 10000 + Math.round(places[k * 16 + 14] * 10);
 const cell = 64;
 /**
  * The whole island in light tiles: finer ones around the viewer, coarser ones beyond, and one file
@@ -208,9 +219,13 @@ export async function openCity(
     signal,
     poised,
     changed,
+    stage,
+    grounds,
     park,
     light,
   }: {
+    stage: Stage;
+    grounds: typeof mountainGrounds;
     snow: { value: number };
     phone: boolean;
     signal: AbortSignal;
@@ -338,6 +353,7 @@ export async function openCity(
       let n = 0;
       for (let k = 0; k < homes.length; k++) {
         if (known.has(homes[k])) continue;
+        if (tile.mountain?.ready && tile.mountain.grove.replaced.has(treeKey(places, k))) continue;
         (mesh.instanceMatrix.array as Float32Array).set(places.subarray(k * 16, k * 16 + 16), n * 16);
         (mesh.instanceColor!.array as Float32Array).set(tones.subarray(k * 3, k * 3 + 3), n * 3);
         n++;
@@ -349,7 +365,7 @@ export async function openCity(
     tile.squares = undefined;
     pick(tile);
   }
-  let seen: { sight: Look; far: number } | undefined;
+  let seen: { sight: Sight; far: number } | undefined;
   /** Draws of a tile the squares that the view reaches. One without squares also casts shadows into the view. */
   function pick(tile: Up) {
     for (const { mesh, laid, stretches } of tile.drawn) {
@@ -381,9 +397,13 @@ export async function openCity(
     cover.minFilter = T.LinearMipmapLinearFilter;
     show(cover, picture);
     let leaves: T.DataTexture | undefined;
-    if (made.shares) {
+    if (made.park) {
+      leaves = new T.DataTexture(Uint8Array.from(made.park.shade), 64, 64, T.RedFormat);
+    } else if (made.shares) {
       const wide = kind === "far" ? farWide : 64;
       leaves = new T.DataTexture(made.shares as Uint8Array<ArrayBuffer>, wide, made.shares.length / wide / 2, T.RGFormat);
+    }
+    if (leaves) {
       leaves.magFilter = leaves.minFilter = T.LinearFilter;
       leaves.unpackAlignment = 1;
       leaves.needsUpdate = true;
@@ -404,7 +424,7 @@ export async function openCity(
     const drawn = new T.BufferAttribute(made.ground.index.slice(), 1).setUsage(T.DynamicDrawUsage);
     land.setIndex(drawn);
     (land.attributes.position as T.InterleavedBufferAttribute).data.setUsage(T.DynamicDrawUsage);
-    const ground = add(new T.Mesh(land, [groundLook(cover, plan, snow, leaves) as T.Material]), made.ground);
+    const ground = add(new T.Mesh(land, [groundLook(cover, plan, snow, leaves, made.park && stage.soil) as T.Material]), made.ground);
     ground.renderOrder = 50;
     const bodies = [made.bodies, made.decks, made.landmarks].flatMap((shape) => {
       if (!shape?.index.length) return [];
@@ -430,13 +450,14 @@ export async function openCity(
       { street } = made;
     return {
       sharp: false,
+      mountain: made.park && { data: made.park, grove: groveOf(made.park, corner) },
       street: street && {
         cars: street.cars.map(([x, z, ...rest]): Car => [x + west, z + north, ...rest]),
         lamps: street.lamps.map(([x, z, ...rest]): Lamp => [x + west, z + north, ...rest]),
         names: labelAnchors(street.names.map(({ lines, ...one }) => ({ ...one, lines: lines.map((line) => line.map(([x, z]): Point => [x + west, z + north])) }))),
         parked: new Set(), leave: [], lit: [],
       },
-      kind, i, j, corner, group: all, ground, bodies, wood, cover,
+      kind, i, j, corner, group: all, ground, bodies, wood, cover, leaves,
       drawn: [{ mesh: ground, laid: laid(made.ground), stretches: [] }, ...bodies.map(({ mesh, laid }) => ({ mesh, laid, stretches: [] }))],
       shape: { index: made.ground.index, parts: made.ground.parts },
       heights: made.heights, level: made.heights.slice(), outlines: made.outlines, known: new Map(), replaced: new Set(),
@@ -453,7 +474,9 @@ export async function openCity(
     for (const mesh of [tile.ground, ...tile.bodies.map(({ mesh }) => mesh)]) mesh.geometry.dispose();
     tile.ground.material[0].dispose();
     tile.cover.dispose();
+    tile.leaves?.dispose();
     tile.wood?.mesh.dispose();
+    tile.mountain?.grounds?.dispose();
     undress(tile);
     if (tile.street) clear(tile.street);
   }
@@ -480,7 +503,11 @@ export async function openCity(
   async function dress(key: string) {
     const shape = await ask("dress", address(key)),
       tile = up.get(key);
-    if (!tile || tile.dressed || !shape.index.length) return;
+    if (!tile || tile.dressed) return;
+    if (!shape.index.length) {
+      tile.emptyStreet = true;
+      return;
+    }
     const mesh = new T.Mesh(geometryOf(shape), along);
     lightenShape(mesh.geometry);
     mesh.scale.set(...shape.scale);
@@ -504,11 +531,29 @@ export async function openCity(
   async function repaint(key: string, sharp: boolean) {
     const tile = up.get(key);
     if (!tile) return;
-    const picture = await ask("paint", address(key), sharp ? coarse * 2 : coarse, tile.i, tile.j);
+    const picture = await ask("paint", address(key), sharp ? coarse * 2 : coarse, tile.i, tile.j, tile.mountain?.data.paths);
     if (tile !== up.get(key)) return picture.close();
     tile.sharp = sharp;
     show(tile.cover, picture);
-    changed(false);
+    const mountain = tile.mountain;
+    if (mountain) {
+      if (sharp) {
+        mountain.grounds = grounds(stage, mountain.data, mountain.grove, tile.corner, tile.level, () => {
+          mountain.ready = true;
+          if (seen) mountain.grounds?.look(seen.sight);
+          arrange(tile);
+          changed(true);
+        });
+        if (around) mountain.grounds.setRange(around.range, around.x, around.z);
+        group.add(mountain.grounds.group);
+      } else {
+        mountain.grounds?.dispose();
+        mountain.grounds = undefined;
+        mountain.ready = false;
+        arrange(tile);
+      }
+    }
+    changed(Boolean(mountain));
   }
   let skyline = new Set<string>();
   const leftBehind = (kind: Kind, key: string) => phone && kind === "middle" && !skyline.has(key);
@@ -571,7 +616,7 @@ export async function openCity(
   };
   let looked = "",
     opening = 0,
-    around: { x: number; z: number; near: number; middle: number; close: boolean } | undefined;
+    around: { x: number; z: number; near: number; middle: number; range: number; close: boolean } | undefined;
   const failed = new Set<string>(),
     coming = new Set<string>();
   function wanted(kind: "near" | "middle", x: number, z: number, far: number) {
@@ -601,7 +646,7 @@ export async function openCity(
         else if (far > care.boughs * 1.4 && fine) mesh.geometry = crown.geometry;
       }
       const sharp = far < care.paint || (tile.sharp && far < care.paint * 1.4);
-      const bring = far < care.dress && !tile.dressed ? () => dress(key) : sharp !== tile.sharp ? () => repaint(key, sharp) : undefined;
+      const bring = far < care.dress && !tile.dressed && !tile.emptyStreet ? () => dress(key) : sharp !== tile.sharp ? () => repaint(key, sharp) : undefined;
       if (bring && !coming.has("care " + key) && !failed.has("care " + key) && far < (first?.away ?? Infinity) + 1) first = { key: "care " + key, away: far, bring };
     }
     return first;
@@ -702,20 +747,30 @@ export async function openCity(
     },
     /** Has the tiles around a viewer come, and those left behind go. */
     follow(x: number, z: number, range: number) {
+      for (const tile of up.values()) tile.mountain?.grounds?.setRange(range, x, z);
       const now = [Math.round(x / 64), Math.round(z / 64), range < 1200, range < 165, range < care.range].join();
       if (now === looked) return;
       looked = now;
-      around = { x, z, ...tileRadius(phone, range), close: range < care.range };
+      around = { x, z, range, ...tileRadius(phone, range), close: range < care.range };
       tend();
     },
     /** Leaves out what a look does not reach within so many metres. Holds until the next one. */
-    look(sight: Look, far: number) {
+    look(sight: Sight, far: number) {
       seen = { sight, far };
-      for (const tile of up.values()) pick(tile);
+      for (const tile of up.values()) {
+        pick(tile);
+        tile.mountain?.grounds?.look(sight);
+      }
+    },
+    setSeason(season: Season) {
+      for (const tile of up.values()) tile.mountain?.grounds?.setSeason(season);
+    },
+    seats(x: number, z: number, room: number) {
+      return [...up.values()].flatMap((tile) => tile.mountain?.grove.seats.filter((s) => Math.abs(s.x - x) < room && Math.abs(s.z - z) < room) ?? []);
     },
     ground(x: number, z: number) {
       const tile = tileAt(x, z)!;
-      return levelAt({ heights: tile.level } as Tile, plans[tile.kind], x - tile.corner[0], z - tile.corner[1]);
+      return tile.mountain?.grounds?.floor(x, z) ?? levelAt({ heights: tile.level } as Tile, plans[tile.kind], x - tile.corner[0], z - tile.corner[1]);
     },
     on,
     /** The rectangle around the whole island. */
@@ -765,9 +820,12 @@ export async function openCity(
       ];
       for (const tile of new Set(u.flatMap((x) => v.map((z) => nearAt(x, z))))) {
         for (const [x, z] of tile?.street?.lit ?? []) if (x >= u[0] && x < u[1] && z >= v[0] && z < v[1]) found.push([x, z, 0.12]);
+        for (const post of tile?.mountain?.grove.posts ?? [])
+          if (post[0] >= u[0] && post[0] < u[1] && post[1] >= v[0] && post[1] < v[1]) found.push(post);
         if (!tile?.wood) continue;
         const { array } = tile.wood.mesh.instanceMatrix;
         for (let k = 0; k < tile.wood.mesh.count; k++) {
+          if (tile.mountain?.grove.replaced.has(treeKey(array, k))) continue;
           const x = tile.corner[0] + array[k * 16 + 12],
             z = tile.corner[1] + array[k * 16 + 14];
           if (x >= u[0] && x < u[1] && z >= v[0] && z < v[1]) found.push([x, z, trunkOf(array[k * 16 + 5] / 0.74)]);

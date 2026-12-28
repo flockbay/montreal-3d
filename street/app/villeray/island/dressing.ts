@@ -28,6 +28,7 @@ export const stuffs = {
   glass: 5,
   beacon: 6,
   fieldstone: 7,
+  paving: 8,
 } as const;
 /** Added to the class of a street whose middle lies in another tile. */
 const guest = 128;

@@ -308,15 +308,30 @@ function hall(p: Pieces, near: boolean) {
   }
 }
 
+const landing = [[24.5, -2.33, 28], [30, -2.98, 26], [34.5, -3.72, 22], [41, -3.95, 17]];
+
+/** The walk, stairs and terrace in the chalet's frame. */
+export function lookoutHeight(x: number, z: number) {
+  const dx = x - chalet.x, dz = z - chalet.z;
+  const u = Math.abs(dx * 0.805 - dz * 0.594), v = dx * 0.594 + dz * 0.805;
+  if (Math.hypot(u, v - 54.5) <= 20) return 144.68;
+  if (u <= 16 && v >= 16.8 && v < 24.5) return 148.6 - 0.17 * (1 + Math.floor((v - 16.8) / 0.62));
+  for (let k = 1; k < landing.length; k++) {
+    const [a, high, wide] = landing[k - 1], [b, low, thin] = landing[k];
+    const t = (v - a) / (b - a);
+    if (t >= 0 && t <= 1 && u <= wide + (thin - wide) * t) return 148.6 + high + (low - high) * t;
+  }
+}
+
 function lookout(p: Pieces) {
   const at = (a: number, radius: number, y: number): Spot =>
     [radius * Math.sin(a), y, 54.5 + radius * Math.cos(a)];
   const pavement = tone(0xcdbfaa);
   // Sloping landing between the foot of the steps and the circular terrace.
-  const rows = [[24.5, -2.33, 28], [30, -2.98, 26], [34.5, -3.72, 22], [41, -3.95, 17]];
+  const rows = landing;
   for (let k = 1; k < rows.length; k++) {
     const [z, y, w] = rows[k - 1], [end, low, half] = rows[k];
-    p.face([[-half, low, end], [half, low, end], [w, y, z], [-w, y, z]], pavement, stuffs.kerb);
+    p.face([[-half, low, end], [half, low, end], [w, y, z], [-w, y, z]], pavement, stuffs.paving);
     for (const s of sides)
       p.face([[s * half, low, end], [s * w, y, z], [s * w, y - 2, z], [s * half, low - 2, end]], stone);
   }
@@ -330,7 +345,7 @@ function lookout(p: Pieces) {
   }
   for (let k = -24; k < 24; k++) {
     const a = k * Math.PI / 24, b = (k + 1) * Math.PI / 24;
-    p.face([[0, -3.92, 54.5], at(a, 18.6, -3.92), at(b, 18.6, -3.92)], pavement, stuffs.kerb);
+    p.face([[0, -3.92, 54.5], at(a, 18.6, -3.92), at(b, 18.6, -3.92)], pavement, stuffs.paving);
     p.face([at(a, 18.6, -3.92), at(a, 20, -3.92), at(b, 20, -3.92), at(b, 18.6, -3.92)], trim);
     if (k < -14 || k >= 14) continue;
     p.face([at(a, 20, -7), at(b, 20, -7), at(b, 20, -3.92), at(a, 20, -3.92)], stone);

@@ -21,6 +21,7 @@ import { cadence, frameMeter, speck } from "./cadence";
 import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film, pixelRatio } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
+import { mountainGrounds } from "./mountainGrounds";
 import { openCity, type OpenCity } from "./openCity";
 import island from "./island/version.json";
 import { areaOf, areas, plotOf, plots, startOf, type Area, type Plot, type Whereabouts } from "./place";
@@ -544,6 +545,7 @@ export async function start(
     center = [Infinity, Infinity];
     snow.value = season === "winter" ? 1 : 0;
     for (const part of up) part.setSeason(season);
+    city?.setSeason(season);
     life.setSeason(season, day.sky);
     const turf = soil.grassTint.value;
     if (season === "autumn") turf.setRGB(1.16, 0.96, 0.82);
@@ -1271,7 +1273,7 @@ export async function start(
   }
   const treads = floors((x, z) => roads!.level(x, z));
   /** Benches, and the steps of stairs that are there so far. */
-  const seats = (x: number, z: number, room: number) => up.flatMap((q) => q.seats(x, z, room));
+  const seats = (x: number, z: number, room: number) => up.flatMap((q) => q.seats(x, z, room)).concat(city?.seats(x, z, room) ?? []);
   const climb = (x: number, z: number) => up.forEach((q) => q.climb(x, z, treads));
   let walker: Player | undefined;
   /** Readies the one who walks. Says no until their shape has come. */
@@ -2441,7 +2443,7 @@ export async function start(
       return file.ok ? file.json() : undefined;
     });
     signal.throwIfAborted();
-    return openCity("/island/" + island.folder, { snow, phone, signal, poised, changed: cityChanged, park: life.parkBeyond, light: life.lightBeyond });
+    return openCity("/island/" + island.folder, { stage, grounds: mountainGrounds, snow, phone, signal, poised, changed: cityChanged, park: life.parkBeyond, light: life.lightBeyond });
   };
   function cityChanged(shadows: boolean) {
     if (city) standAgain();

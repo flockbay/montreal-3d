@@ -10,7 +10,18 @@ La croix, la tour de Radio-Canada, le chalet, le belvédère Kondiaronk et le pa
 - The [city’s view of Kondiaronk](https://montreal.ca/lieux/belvedere-kondiaronk) and [archival photographs](https://ville.montreal.qc.ca/memoiresdesmontrealais/le-belvedere-du-mont-royal) show the stone parapet. The [mapped terrace](https://www.openstreetmap.org/way/182750657) spans about 39 m. The model rounds the curve and simplifies the balusters, paving and planting beds.
 - The [pavilion archive](https://montroyal.montreal.ca/batiment-municipal/pavillon-du-lac-aux-castors) includes drawings, side views and photographs from across the lake. Three folds span the roughly 31 m [lakeside frontage](https://www.openstreetmap.org/way/4320371). Coloured panels suggest the murals. The [outdoor rink](https://www.openstreetmap.org/way/1518710409) uses the outline in the island data as open paving.
 
-Footprints and positions use the island survey and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The models describe exteriors. The tree cover, trails and other park buildings still use the island data. The walking surface follows the ground under the stairs.
+Footprints and positions use the island survey and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The models describe exteriors. The other park buildings use the island data.
+
+## Trees, trails and furniture
+
+The [city park map](https://donnees.montreal.ca/dataset/grands-parcs-parcs-d-arrondissements-et-espaces-publics) assigns four parcels to Parc du Mont-Royal (0225-000). The cemetery has its own boundary. The near tiles cover the four park parcels.
+
+- The [public tree inventory](https://donnees.montreal.ca/dataset/arbres) identifies 956 trees by species. Parc Jarry’s tree models supply the bark, branches, leaves and autumn colours. Species with similar growth habits share a model.
+- The [2015 canopy survey](https://donnees.montreal.ca/dataset/modele-numerique-de-canopee-mnc) supplies another 5,377 crown positions and heights. The model leaves 117 peaks over paths out of the close view because a crown can overhang a trail. The mix of maple, red oak and ash follows [Les amis de la montagne’s description of the woods](https://www.lemontroyal.qc.ca/fr/la-nature-du-mont-royal/chene-rouge). The species of these trees and the positions of 4,018 patches of low growth are estimates.
+- The [park furniture inventory](https://donnees.montreal.ca/dataset/mobilierurbaingp) places 229 benches, including ten stone benches, 114 picnic tables, 18 drinking fountains and seven bird feeders. The city last updated much of the inventory in 2013. Some items may have moved. Benches face the nearest path or the water. The models approximate their dimensions and materials.
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) supply the paths, stairs, lamp positions and [shoreline](https://www.openstreetmap.org/way/4320372). The survey gives ground heights every eight metres. On steep slopes the model narrows some flights to keep their downhill edge close to the ground. Tread counts, joints in the terrace paving and shoreline curves are approximate.
+
+After preparing the island survey and the city files, run `python -m neighbourhood.island.mountain` from the project root. The viewer requests the 18 files in `street/public/mont-royal` individually as the corresponding near tiles enter view. Run `node tests.mjs mountainPark mountRoyal` in `street` to check the data against the island tiles.
 
 ## Reproduce the views
 
@@ -24,6 +35,10 @@ Append a query to the root URL. Use `&clock=off&hour=13` to hold the daylight co
 | Cross | `?at=2632,4006,78,0.75,1.22` |
 | Broadcast tower | `?at=2349,4391,324,1.35,1.11` |
 | Pavilion from the lake | `?at=1746,5162,62,2.08,1.21` |
+| Bench and shore | `?at=1792,5095,14,2.7,1.31` |
+| Summit loop and feeder | `?at=2661.53,4113.5,10,4.89,1.31&season=autumn` |
+| Wooden stairs | `?at=2866.42,4454,11,3.2,1.11` |
+| Terrace paving | `?at=2690,4592,33,2.25,1.23` |
 | Rink and shore | `?at=1780,5210,284,1.24,0.85` |
 
 ## Streaming checks

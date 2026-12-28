@@ -4,6 +4,7 @@ import "../cityLights.ts";
 import { stuffs } from "./dressing.ts";
 import type { Shape } from "./shapes.ts";
 import type { Tile } from "./tiles.ts";
+import type { Soil } from "../soil";
 import type { Plan } from "./shapes.ts";
 
 /** Brick, stone, siding and glass, as light itself: `buildings.py` stores the number. */
@@ -256,14 +257,15 @@ export function geometryOf(shape: Shape) {
 
 /** The colours of the ground, sharpened from the small picture that `paint` makes. `leaves` holds the share of
  * each square under trees in its red and, where no buildings are drawn, the share under roofs in its green. */
-export function groundLook(cover: T.Texture, { size, finer }: Plan, snow: { value: number }, leaves?: T.Texture) {
+export function groundLook(cover: T.Texture, { size, finer }: Plan, snow: { value: number }, leaves?: T.Texture, soil?: Pick<Soil, "lawn" | "scans" | "grassTint">) {
   // It goes on a little way below the detailed ground, which gives way to it at its rim and hides it elsewhere.
   const material = new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
   // three.js tells programs apart by the text of the function below, which is the same with and without leaves.
-  material.customProgramCacheKey = () => (leaves ? "ground under leaves" : "ground");
+  material.customProgramCacheKey = () => (soil ? "mountain park" : leaves ? "ground under leaves" : "ground");
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       cover: { value: cover },
+      ...(soil && { aggregate: soil.scans.aggregate, lawn: { value: soil.lawn }, grassTint: soil.grassTint }),
       leaves: { value: leaves ?? null },
       extent: { value: new T.Vector2(...size) },
       // Only the finest tiles have lamps of their own.
@@ -278,6 +280,7 @@ export function groundLook(cover: T.Texture, { size, finer }: Plan, snow: { valu
       );
     shader.fragmentShader =
       /* glsl */ `uniform sampler2D cover, leaves;
+${soil ? "uniform sampler2D aggregate, lawn; uniform vec3 grassTint;" : ""}
 uniform float snow;
 uniform vec2 extent;
 uniform float counted;
@@ -315,10 +318,31 @@ float streetAt( vec2 at, float level ) {
         vec3 asphalt = vec3( .066, .066, .069 ) * ( .85 + .3 * broad ) * mix( 1., .85 + .3 * fine, near );
         vec3 slab = vec3( .3, .29, .27 ) * ( .88 + .2 * broad ) * mix( 1., .92 + .16 * fine, near );
         vec3 tone = yard * garden + road * asphalt + walk * slab + paved * ( asphalt * 1.35 + .012 ) + park * grass * 1.04 + bare * vec3( .25, .225, .185 ) * ( .8 + .3 * fine ) + path * vec3( .22, .205, .18 );
-        ${leaves ? "tone = mix( tone, vec3( .015, .028, .009 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
-        ${leaves ? "tone = mix( tone, vec3( .25, .235, .215 ) * ( .8 + .4 * patchy( place * .02 ) ), ( 1. - wet ) * .8 * texture2D( leaves, spot ).g );" : ""}
+        ${leaves && !soil ? "tone = mix( tone, vec3( .015, .028, .009 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
+        ${leaves && !soil ? "tone = mix( tone, vec3( .25, .235, .215 ) * ( .8 + .4 * patchy( place * .02 ) ), ( 1. - wet ) * .8 * texture2D( leaves, spot ).g );" : ""}
+        ${soil ? `// Parc Jarry's lawn and gravel scans, in island metres.
+        float blades = texture2D( lawn, place * .71 ).r - .268;
+        float tufts = texture2D( lawn, turned * .157 ).r - .268;
+        float chips = texture2D( aggregate, place * .61 ).r - .51;
+        float grit = texture2D( aggregate, turned * .47 ).r - .51;
+        float mottled = texture2D( aggregate, place * .052 ).r - .51;
+        float sharp = 1. - smoothstep( .04, .22, pixel );
+        float gravel = clamp( 1. + ( chips + grit ) * 1.5 * sharp + mottled * 1.3, .35, 1.9 );
+        vec3 turf = grass * grassTint * clamp( 1. + blades * 2.5 * sharp + tufts * 1.35 * near + ( worn - .5 ) * .3, .3, 2.1 );
+        turf *= mix( vec3( .78, .93, .86 ), vec3( 1.34, 1.06, .87 ), worn );
+        vec2 edge = vec2( patchy( place * .19 ), patchy( turned * .22 ) ) - .5;
+        float canopy = smoothstep( .25, .99, texture2D( leaves, spot + edge * .008 ).r + ( fine - .5 ) * .45 );
+        float moss = .6 * worn + .4 * patchy( turned * .51 ) + .45 * tufts;
+        vec3 floorTone = mix( vec3( .05, .038, .021 ), vec3( .026, .05, .017 ), smoothstep( .09, .58, moss ) );
+        turf = mix( turf, floorTone * clamp( 1. + 2.4 * grit + 1.8 * mottled, .35, 1.8 ), canopy );
+        vec2 slabEdge = abs( fract( place / 1.8 ) - .5 ) * 1.8;
+        float joint = 1. - smoothstep( .008, .04 + pixel * .5, .9 - max( slabEdge.x, slabEdge.y ) );
+        vec3 trail = path * vec3( .265, .244, .209 ) + bare * vec3( .155, .113, .075 ) + walk * slab * ( 1. - joint * sharp * .45 );
+        vec3 surface = park * turf + trail * gravel + paved * asphalt * 1.35 * ( .99 + chips * sharp * 1.7 + mottled );
+        tone = mix( tone, surface * ( 1. - canopy * .16 ) + yard * garden + road * asphalt, near );
+        ` : ""}
         // Ploughs clear the streets and the sidewalks, and leave a little of it.
-        float cleared = road * .86 + walk * .6 + paved * .7;
+        float cleared = road * .86 + walk * .6 + paved * .7${soil ? " + path * .28 + bare * .15" : ""};
         vec3 white = vec3( .72, .77, .84 ) * ( .93 + .1 * broad );
         tone = mix( tone, mix( white, tone * .9 + .05, cleared ), snow * .95 );
         ${leaves ? "tone = mix( tone, vec3( .2, .18, .165 ), snow * ( 1. - wet ) * .5 * smoothstep( .1, .9, texture2D( leaves, spot ).r ) );" : ""}
@@ -348,6 +372,9 @@ float streetAt( vec2 at, float level ) {
           /* glsl */ `vec3 eye_ = normalize( vViewPosition );
           float grazing = pow( 1. - abs( dot( eye_, normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ) ), 4. );
           float ripple = .92 + .08 * sin( place.x * .021 + 3. * sin( place.y * .013 ) ) * sin( place.y * .027 + 2. * sin( place.x * .017 ) );
+          ${soil ? `float wave = sin( dot( place, vec2( 3., 16. ) ) + 6. * patchy( place * 2. ) );
+          ripple += .25 * wave * ( 1. - smoothstep( .02, .23, fwidth( place.y ) ) );
+          outgoingLight += wet * ( 1. - snow ) * dayNow.rgb * vec3( .002, .027, .009 ) * ripple;` : ""}
           outgoingLight += wet * ( 1. - .75 * snow ) * dayNow.rgb * mix( vec3( .045, .075, .085 ), vec3( .5, .62, .74 ), grazing ) * ripple;
           outgoingLight += spark * nightNow.x * vec3( 1., .82, .6 );
           #include <opaque_fragment>`,
@@ -387,6 +414,18 @@ export function dressingLook(snow: { value: number }) {
         // Paint wears off under wheels.
         if ( stuff == ${glsl(stuffs.line)} ) tone = mix( tone, vec3( .075 ), .15 + .5 * smoothstep( .35, .8, patchy( spot.xz * 1.7 ) ) );
         if ( stuff == ${glsl(stuffs.kerb)} ) tone *= .82 + .3 * patchy( spot.xz * .9 );
+        if ( stuff == ${glsl(stuffs.paving)} ) {
+          vec2 tile = ( spot.xz * mat2( .805, -.594, .594, .805 ) ) / vec2( 1.2, .62 );
+          tile.x += .5 * mod( floor( tile.y ), 2. );
+          vec2 inside = .5 - abs( fract( tile ) - .5 );
+          float gap = min( inside.x * 1.2, inside.y * .62 );
+          float pixel = length( fwidth( spot.xz ) );
+          float joint = 1. - smoothstep( .002, .008 + .45 * pixel, gap );
+          float slab = dot2( floor( tile ) ) - .5;
+          float granite = patchy( spot.xz * 18. ) - .5;
+          tone *= 1. + ( .14 * slab - .35 * joint ) * ( 1. - smoothstep( .03, .24, pixel ) )
+            + .21 * granite * ( 1. - smoothstep( .01, .07, pixel ) );
+        }
         if ( stuff == ${glsl(stuffs.fieldstone)} ) {
           vec2 wall = vec2( dot( spot.xz, vec2( facing.z, -facing.x ) ), spot.y );
           vec2 block = wall * vec2( 2.4, 3.1 ) + .38 * patchy( wall * 3. );

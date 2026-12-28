@@ -504,6 +504,21 @@ const green = "#2f4438",
   slat = "#8c6e52";
 /** What stands in every park, each drawn once and repeated. Benches look along +z. */
 export const furniture: Record<string, (s: Solids) => void> = {
+  stoneBench(s) {
+    for (const x of [-0.68, 0.68]) s.box([x, 0.15, 0], [0.22, 0.45, 0.44], "#999286");
+    s.box([0, 0.395, 0], [1.86, 0.13, 0.52], "#c3bcad");
+  },
+  bollard(s) {
+    s.drum([0, -0.08, 0], 0.08, 0.98, black);
+    s.drum([0, 0.75, 0], 0.083, 0.055, "#e1d9b4");
+    s.ball([0, 0.9, 0], [0.081, 0.032, 0.081], black);
+  },
+  feeder(s) {
+    s.drum([0, -0.06, 0], 0.04, 1.75, black);
+    s.box([0, 1.65, 0], [0.54, 0.045, 0.4], cedar);
+    s.box([0, 1.83, 0], [0.29, 0.32, 0.24], "#a98b59");
+    for (const side of [-1, 1]) s.box([0, 2.04, side * 0.12], [0.57, 0.045, 0.29], green, side * 0.48);
+  },
   BNC(s) {
     for (let i = 0; i < 5; i++)
       s.box(
